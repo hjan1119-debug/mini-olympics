@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#0F172A">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.json">
+  <title>4종 미니게임 챌린지</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; background: #0F172A; color: #F8FAFC; }
+    header { background: #1E293B; padding: 16px 20px; text-align: center; border-bottom: 1px solid #334155; }
+    header h1 { margin: 0; font-size: 20px; color: #38BDF8; }
+    header p { margin: 4px 0 0; font-size: 12px; color: #94A3B8; }
+    main { max-width: 480px; margin: 0 auto; padding: 16px; }
+    .card { background: #1E293B; border-radius: 16px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); margin-bottom: 16px; }
+    .hidden { display: none !important; }
+    input { width: 100%; font-size: 16px; padding: 14px; border-radius: 12px; border: 1px solid #475569; background: #0F172A; color: white; margin-bottom: 12px; text-align: center; user-select: text; }
+    .btn { width: 100%; font-size: 17px; font-weight: bold; padding: 14px; border: none; border-radius: 12px; background: #0EA5E9; color: white; cursor: pointer; transition: 0.1s; }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { background: #475569; }
+    .badge { display: inline-block; background: #334155; color: #38BDF8; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; margin-bottom: 8px; }
+    h2 { margin: 4px 0 12px; font-size: 20px; }
+    p.desc { font-size: 14px; color: #CBD5E1; margin-bottom: 16px; line-height: 1.4; }
+
+    /* 게임 1: 반응속도 */
+    #react-box { height: 220px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 22px; font-weight: bold; cursor: pointer; text-align: center; padding: 16px; }
+    .react-wait { background: #DC2626; }
+    .react-go { background: #16A34A; }
+    .react-idle { background: #334155; }
+
+    /* 게임 2: 암산 */
+    .math-q { font-size: 36px; font-weight: bold; text-align: center; margin: 16px 0; color: #FACC15; }
+    .math-ans { font-size: 26px; text-align: center; height: 44px; background: #0F172A; border-radius: 10px; line-height: 44px; margin-bottom: 12px; border: 1px solid #38BDF8; }
+    .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .numpad button { padding: 14px; font-size: 20px; font-weight: bold; border-radius: 10px; border: none; background: #334155; color: white; }
+    .numpad button:active { background: #475569; }
+
+    /* 게임 3: 1~16 순서 터치 */
+    .grid16 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .grid16 button { aspect-ratio: 1; font-size: 20px; font-weight: bold; border-radius: 10px; border: none; background: #334155; color: white; }
+    .grid16 button.done { background: #0F172A; color: #334155; }
+
+    /* 게임 4: 7.77초 맞추기 */
+    .timer-display { font-size: 48px; font-weight: bold; text-align: center; margin: 24px 0; font-variant-numeric: tabular-nums; color: #34D399; }
+
+    /* 랭킹 표 */
+    .rank-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 4px; border-bottom: 1px solid #334155; font-size: 14px; }
+    .rank-row:last-child { border-bottom: none; }
+    .rank-num { font-weight: bold; width: 28px; color: #38BDF8; }
+    .rank-top { color: #FACC15; font-size: 16px; }
+    .rank-name { flex: 1; font-weight: bold; }
+    .rank-score { font-weight: bold; color: #34D399; }
+    .score-detail { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 14px 0; background: #0F172A; padding: 12px; border-radius: 10px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⚡ 4종 미니게임 챌린지</h1>
+    <p>제작: 안희준 · 4라운드 랜덤 순위 대결</p>
+  </header>
+
+  <main>
+    <!-- 1. 대기실 (로비) -->
+    <section id="view-lobby" class="card">
+      <span class="badge">LIVE RANKING</span>
+      <h2>도전자 등록</h2>
+      <p class="desc">4가지 미니게임이 <b>랜덤 순서</b>로 진행됩니다.<br>라운드당 최대 1,000점 (총 4,000점 만점)</p>
+      <input id="nickname" maxlength="15" placeholder="닉네임 입력 (실명 X)">
+      <button class="btn" onclick="startTournament()">게임 시작하기</button>
+    </section>
+
+    <!-- 2. 게임 진행 화면 -->
+    <section id="view-game" class="card hidden">
+      <span class="badge" id="round-badge">ROUND 1 / 4</span>
+      <h2 id="game-title">게임 제목</h2>
+      <p class="desc" id="game-desc">설명</p>
+
+      <!-- 게임 1 UI: 반응속도 -->
+      <div id="ui-reaction" class="hidden">
+        <div id="react-box" class="react-idle" onclick="handleReactClick()">터치해서 시작</div>
+        <p id="react-log" style="text-align:center; font-size:13px; color:#94A3B8; margin-top:10px;">3회 평균 속도를 측정합니다 (0 / 3)</p>
+      </div>
+
+      <!-- 게임 2 UI: 암산 -->
+      <div id="ui-math" class="hidden">
+        <div style="display:flex; justify-content:space-between; font-size:14px; color:#38BDF8;">
+          <span>남은 시간: <b id="math-time">15.0</b>초</span>
+          <span>정답: <b id="math-count">0</b>개</span>
+        </div>
+        <div class="math-q" id="math-question">12 + 15</div>
+        <div class="math-ans" id="math-input"></div>
+        <div class="numpad">
+          <button onclick="mathKey('1')">1</button><button onclick="mathKey('2')">2</button><button onclick="mathKey('3')">3</button>
+          <button onclick="mathKey('4')">4</button><button onclick="mathKey('5')">5</button><button onclick="mathKey('6')">6</button>
+          <button onclick="mathKey('7')">7</button><button onclick="mathKey('8')">8</button><button onclick="mathKey('9')">9</button>
+          <button onclick="mathKey('C')" style="background:#DC2626;">지움</button>
+          <button onclick="mathKey('0')">0</button>
+          <button onclick="mathKey('OK')" style="background:#16A34A;">확인</button>
+        </div>
+      </div>
+
+      <!-- 게임 3 UI: 1~16 순서 터치 -->
+      <div id="ui-grid" class="hidden">
+        <div style="display:flex; justify-content:space-between; font-size:14px; margin-bottom:10px;">
+          <span>다음 숫자: <b id="grid-next" style="color:#FACC15; font-size:18px;">1</b></span>
+          <span>경과 시간: <b id="grid-time">0.00</b>초</span>
+        </div>
+        <div class="grid16" id="grid-board"></div>
+      </div>
+
+      <!-- 게임 4 UI: 7.77초 맞추기 -->
+      <div id="ui-timer" class="hidden">
+        <div class="timer-display" id="timer-val">0.00초</div>
+        <button class="btn" id="timer-btn" onclick="toggleTimer777()">타이머 시작</button>
+      </div>
+
+      <!-- 라운드 결과 오버레이 -->
+      <div id="round-result" class="hidden" style="text-align:center; padding:16px 0;">
+        <h3 id="round-res-text" style="color:#FACC15; font-size:22px; margin:8px 0;">+850점!</h3>
+        <p id="round-res-sub" style="font-size:14px; color:#CBD5E1; margin-bottom:16px;"></p>
+        <button class="btn" id="next-round-btn" onclick="nextRound()">다음 라운드로</button>
+      </div>
+    </section>
+
+    <!-- 3. 최종 결과 화면 -->
+    <section id="view-final" class="card hidden" style="text-align:center;">
+      <span class="badge">FINAL RESULT</span>
+      <h2 id="final-name">도전자</h2>
+      <div style="font-size:36px; font-weight:bold; color:#FACC15; margin:8px 0;" id="final-total">0점</div>
+      <div class="score-detail" id="final-breakdown"></div>
+      <p id="save-status" style="font-size:13px; color:#38BDF8;">랭킹 서버에 기록 전송 중...</p>
+      <button class="btn" onclick="resetLobby()">다시 도전하기</button>
+    </section>
+
+    <!-- 실시간 종합 순위표 -->
+    <section class="card" id="leaderboard-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 style="margin:0; font-size:18px;">🏆 실시간 종합 TOP 20</h2>
+        <button onclick="loadRanking()" style="background:#334155; color:#CBD5E1; border:none; border-radius:8px; padding:6px 10px; font-size:12px;">새로고침</button>
+      </div>
+      <div id="rank-list" style="color:#94A3B8; font-size:14px;">순위 불러오는 중...</div>
+    </section>
+  </main>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzosGcYB_rNLknHHTo4HPTGJDgqyfUldSeG1ght170qbV157_4TVW-lvfSw4TGVwbmdtw/exec';
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js');
+    }
+
+    let playerName = '';
+    let gameOrder = [];
+    let currentIdx = 0;
+    let scores = { reaction: 0, math: 0, grid: 0, timer: 0 };
+
+    const GAMES = {
+      reaction: { title: '⚡ 빛의 손가락', desc: '빨간 화면이 초록색으로 바뀌는 순간 최대한 빠르게 터치하세요! (3회 평균)' },
+      math: { title: '🧠 15초 암산 퀴즈', desc: '제한 시간 15초 동안 사칙연산 문제를 최대한 많이 맞히세요!' },
+      grid: { title: '🔢 1~16 순서 터치', desc: '1부터 16까지 순서대로 가장 빠르게 터치하세요!' },
+      timer: { title: '⏱️ 정확히 7.77초!', desc: '3초 뒤 숫자가 숨겨집니다. 속으로 세어서 7.77초에 멈추세요!' }
+    };
+
+    function startTournament() {
+      const nick = document.getElementById('nickname').value.trim();
+      if (!nick) { alert('닉네임을 입력해 주세요!'); return; }
+      playerName = nick;
+      scores = { reaction: 0, math: 0, grid: 0, timer: 0 };
+      currentIdx = 0;
+
+      gameOrder = ['reaction', 'math', 'grid', 'timer'].sort(() => Math.random() - 0.5);
+
+      document.getElementById('view-lobby').classList.add('hidden');
+      document.getElementById('leaderboard-card').classList.add('hidden');
+      document.getElementById('view-game').classList.remove('hidden');
+      setupRound();
+    }
+
+    function setupRound() {
+      const key = gameOrder[currentIdx];
+      document.getElementById('round-badge').textContent = `ROUND ${currentIdx + 1} / 4`;
+      document.getElementById('game-title').textContent = GAMES[key].title;
+      document.getElementById('game-desc').textContent = GAMES[key].desc;
+
+      ['ui-reaction', 'ui-math', 'ui-grid', 'ui-timer', 'round-result'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+
+      if (key === 'reaction') initReaction();
+      if (key === 'math') initMath();
+      if (key === 'grid') initGrid();
+      if (key === 'timer') initTimer777();
+    }
+
+    function finishRound(key, pts, detailText) {
+      scores[key] = Math.round(pts);
+      ['ui-reaction', 'ui-math', 'ui-grid', 'ui-timer'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById('round-res-text').textContent = `+${scores[key]}점!`;
+      document.getElementById('round-res-sub').textContent = detailText;
+      document.getElementById('next-round-btn').textContent = currentIdx < 3 ? '다음 라운드로 ▶' : '최종 결과 보기 🏆';
+      document.getElementById('round-result').classList.remove('hidden');
+    }
+
+    function nextRound() {
+      currentIdx++;
+      if (currentIdx < 4) {
+        setupRound();
+      } else {
+        finishTournament();
+      }
+    }
+
+    /* --- 게임 1: 반응속도 --- */
+    let reactState = 'idle', reactStart = 0, reactTimes = [], reactTimeout = null;
+    function initReaction() {
+      reactState = 'idle'; reactTimes = [];
+      const box = document.getElementById('react-box');
+      box.className = 'react-idle';
+      box.textContent = '터치해서 1회차 시작';
+      document.getElementById('react-log').textContent = '3회 평균 속도를 측정합니다 (0 / 3)';
+      document.getElementById('ui-reaction').classList.remove('hidden');
+    }
+    function handleReactClick() {
+      const box = document.getElementById('react-box');
+      if (reactState === 'idle') {
+        reactState = 'wait';
+        box.className = 'react-wait';
+        box.textContent = '초록색이 되면 터치!';
+        const delay = 1200 + Math.random() * 2300;
+        reactTimeout = setTimeout(() => {
+          reactState = 'go';
+          reactStart = performance.now();
+          box.className = 'react-go';
+          box.textContent = '지금 터치!!';
+        }, delay);
+      } else if (reactState === 'wait') {
+        clearTimeout(reactTimeout);
+        reactState = 'idle';
+        box.className = 'react-idle';
+        box.textContent = '너무 빨랐어요! 다시 터치';
+      } else if (reactState === 'go') {
+        const diff = Math.round(performance.now() - reactStart);
+        reactTimes.push(diff);
+        document.getElementById('react-log').textContent = `기록: ${reactTimes.join('ms, ')}ms (${reactTimes.length} / 3)`;
+        if (reactTimes.length >= 3) {
+          const avg = Math.round(reactTimes.reduce((a, b) => a + b, 0) / 3);
+          const pts = Math.max(100, Math.min(1000, 1000 - (avg - 200) * 2));
+          finishRound('reaction', pts, `평균 반응속도: ${avg}ms`);
+        } else {
+          reactState = 'idle';
+          box.className = 'react-idle';
+          box.textContent = `${diff}ms! 터치해서 다음 시도`;
+        }
+      }
+    }
+
+    /* --- 게임 2: 암산 퀴즈 --- */
+    let mathAns = 0, mathStr = '', mathScoreCnt = 0, mathInterval = null;
+    function initMath() {
+      mathScoreCnt = 0; mathStr = '';
+      document.getElementById('math-count').textContent = '0';
+      document.getElementById('math-input').textContent = '';
+      document.getElementById('ui-math').classList.remove('hidden');
+      genMathQ();
+      let left = 15.0;
+      document.getElementById('math-time').textContent = left.toFixed(1);
+      mathInterval = setInterval(() => {
+        left -= 0.1;
+        if (left <= 0) {
+          clearInterval(mathInterval);
+          const pts = Math.min(1000, mathScoreCnt * 100);
+          finishRound('math', pts, `15초 동안 ${mathScoreCnt}문제 정답!`);
+        } else {
+          document.getElementById('math-time').textContent = left.toFixed(1);
+        }
+      }, 100);
+    }
+    function genMathQ() {
+      const a = Math.floor(Math.random() * 20) + 5;
+      const b = Math.floor(Math.random() * 15) + 3;
+      if (Math.random() > 0.4) {
+        mathAns = a + b;
+        document.getElementById('math-question').textContent = `${a} + ${b}`;
+      } else {
+        const big = Math.max(a, b) + 5, small = Math.min(a, b);
+        mathAns = big - small;
+        document.getElementById('math-question').textContent = `${big} - ${small}`;
+      }
+    }
+    function mathKey(k) {
+      if (k === 'C') mathStr = '';
+      else if (k === 'OK') {
+        if (Number(mathStr) === mathAns && mathStr !== '') {
+          mathScoreCnt++;
+          document.getElementById('math-count').textContent = mathScoreCnt;
+          genMathQ();
+        }
+        mathStr = '';
+      } else if (mathStr.length < 4) {
+        mathStr += k;
+      }
+      document.getElementById('math-input').textContent = mathStr;
+    }
+
+    /* --- 게임 3: 1~16 순서 터치 --- */
+    let gridTarget = 1, gridStart = 0, gridInterval = null;
+    function initGrid() {
+      gridTarget = 1;
+      document.getElementById('grid-next').textContent = '1';
+      document.getElementById('grid-time').textContent = '0.00';
+      const board = document.getElementById('grid-board');
+      board.innerHTML = '';
+      const nums = Array.from({ length: 16 }, (_, i) => i + 1).sort(() => Math.random() - 0.5);
+      nums.forEach(n => {
+        const btn = document.createElement('button');
+        btn.textContent = n;
+        btn.onclick = () => {
+          if (n === gridTarget) {
+            btn.classList.add('done');
+            btn.disabled = true;
+            gridTarget++;
+            if (gridTarget > 16) {
+              clearInterval(gridInterval);
+              const sec = ((performance.now() - gridStart) / 1000).toFixed(2);
+              const pts = Math.max(100, Math.min(1000, 1000 - (sec - 6) * 60));
+              finishRound('grid', pts, `완료 시간: ${sec}초`);
+            } else {
+              document.getElementById('grid-next').textContent = gridTarget;
+            }
+          }
+        };
+        board.appendChild(btn);
+      });
+      document.getElementById('ui-grid').classList.remove('hidden');
+      gridStart = performance.now();
+      gridInterval = setInterval(() => {
+        document.getElementById('grid-time').textContent = ((performance.now() - gridStart) / 1000).toFixed(2);
+      }, 50);
+    }
+
+    /* --- 게임 4: 7.77초 맞추기 --- */
+    let t777Running = false, t777Start = 0, t777Interval = null;
+    function initTimer777() {
+      t777Running = false;
+      document.getElementById('timer-val').textContent = '0.00초';
+      document.getElementById('timer-btn').textContent = '타이머 시작';
+      document.getElementById('timer-btn').style.background = '#0EA5E9';
+      document.getElementById('ui-timer').classList.remove('hidden');
+    }
+    function toggleTimer777() {
+      const btn = document.getElementById('timer-btn');
+      const disp = document.getElementById('timer-val');
+      if (!t777Running) {
+        t777Running = true;
+        t777Start = performance.now();
+        btn.textContent = '7.77초에 정지!!';
+        btn.style.background = '#DC2626';
+        t777Interval = setInterval(() => {
+          const el = (performance.now() - t777Start) / 1000;
+          disp.textContent = el < 3.0 ? `${el.toFixed(2)}초` : '??.??초';
+        }, 30);
+      } else {
+        clearInterval(t777Interval);
+        t777Running = false;
+        const finalSec = (performance.now() - t777Start) / 1000;
+        const diff = Math.abs(7.77 - finalSec).toFixed(2);
+        const pts = Math.max(100, Math.min(1000, 1000 - diff * 350));
+        finishRound('timer', pts, `내 기록: ${finalSec.toFixed(2)}초 (오차 ${diff}초)`);
+      }
+    }
+
+    /* --- 최종 결과 저장 및 랭킹 표시 --- */
+    async function finishTournament() {
+      const total = scores.reaction + scores.math + scores.grid + scores.timer;
+      document.getElementById('view-game').classList.add('hidden');
+      document.getElementById('view-final').classList.remove('hidden');
+      document.getElementById('leaderboard-card').classList.remove('hidden');
+
+      document.getElementById('final-name').textContent = `${playerName}님의 종합 점수`;
+      document.getElementById('final-total').textContent = `${total}점 / 4000점`;
+      document.getElementById('final-breakdown').innerHTML = `
+        <div>⚡ 반응속도: <b>${scores.reaction}점</b></div>
+        <div>🧠 암산퀴즈: <b>${scores.math}점</b></div>
+        <div>🔢 순서터치: <b>${scores.grid}점</b></div>
+        <div>⏱️ 7.77초: <b>${scores.timer}점</b></div>
+      `;
+
+      const status = document.getElementById('save-status');
+      status.textContent = '랭킹 서버에 기록 전송 중...';
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ name: playerName, total: total, scores: scores })
+        });
+        const data = await res.json();
+        status.textContent = data.ok ? '✅ 실시간 랭킹에 등록되었습니다!' : '저장 오류: ' + data.error;
+        await loadRanking();
+      } catch (err) {
+        status.textContent = '서버 연결 확인 필요: ' + err.message;
+      }
+    }
+
+    function resetLobby() {
+      document.getElementById('view-final').classList.add('hidden');
+      document.getElementById('view-lobby').classList.remove('hidden');
+      loadRanking();
+    }
+
+    async function loadRanking() {
+      const box = document.getElementById('rank-list');
+      try {
+        const res = await fetch(API_URL);
+        const list = await res.json();
+        if (!list || list.length === 0) {
+          box.textContent = '아직 등록된 기록이 없습니다. 첫 챔피언이 되어 보세요!';
+          return;
+        }
+        box.innerHTML = '';
+        list.forEach((item, idx) => {
+          const row = document.createElement('div');
+          row.className = 'rank-row';
+          const num = document.createElement('span');
+          num.className = 'rank-num' + (idx < 3 ? ' rank-top' : '');
+          num.textContent = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
+          const name = document.createElement('span');
+          name.className = 'rank-name';
+          name.textContent = item.name;
+          const sc = document.createElement('span');
+          sc.className = 'rank-score';
+          sc.textContent = `${item.total}점`;
+          row.append(num, name, sc);
+          box.appendChild(row);
+        });
+      } catch (err) {
+        box.textContent = '랭킹을 불러오지 못했습니다.';
+      }
+    }
+
+    loadRanking();
+  </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "4종 미니게임 철인 챌린지",
+  "short_name": "4종챌린지",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0F172A",
+  "theme_color": "#1E293B",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/808/808439.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
